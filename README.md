@@ -1,7 +1,7 @@
 # A.E.G.I.S. | Autonomous Engagement & Ghost Intercept System
-### Thesis: Noise-Aware RF Signal Classification for Robust Drone Detection
+### Noise-Aware RF Signal Classification for Robust Drone Detection
 
-This repository contains a thesis-grade RF-Drone detection system designed for high-latency, noise-polluted urban environments. It implements a novel **Noise-Aware LiteCNN** architecture that dynamically dampens classification confidence in the presence of environmental interference (Wi-Fi, Jamming, Multipath).
+This repository contains a RF-Drone detection system designed for high-latency, noise-polluted urban environments. It implements a novel **Noise-Aware LiteCNN** architecture that dynamically dampens classification confidence in the presence of environmental interference (Wi-Fi, Jamming, Multipath).
 
 ## 🚀 Key Features
 - **Hybrid RF Generator**: Simulates high-fidelity drone signals (DJI OcuSync, FHSS) and injects real-world urban noise profiles.
@@ -50,5 +50,4 @@ The system addresses the "Overconfidence Problem" in standard CNNs. While a stan
 *This project demonstrates that by coupling deep convolutional feature extraction with traditional spectral entropy analysis in a dual-head architecture, we can significantly reduce false-positive rates in automated RF drone detection systems operating within dense urban spectral environments.*
 
 ---
-**Author**: Final Year Thesis Student
 **Project**: RF-Drone Surveillance System (A.E.G.I.S)
