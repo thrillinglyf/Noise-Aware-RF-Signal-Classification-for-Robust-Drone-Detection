@@ -1,0 +1,12 @@
+numpy
+scipy
+matplotlib
+pandas
+torch
+torchvision
+flask
+flask-socketio
+eventlet
+scikit-learn
+pillow
+seaborn

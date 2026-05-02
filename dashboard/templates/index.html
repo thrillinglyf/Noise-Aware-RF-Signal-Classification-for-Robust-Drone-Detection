@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AEGIS | RF Counter-Drone Intelligence Platform</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #04090f;
+  --surface: #07111e;
+  --surface-2: #0c1a2e;
+  --border: rgba(0,180,255,0.15);
+  --accent: #00b4ff;
+  --accent-dim: rgba(0,180,255,0.12);
+  --green: #00e676;
+  --yellow: #ffc107;
+  --red: #ff1744;
+  --text: #e8f4f8;
+  --muted: #4a7090;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Inter', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Topbar ── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 54px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-icon {
+  width: 32px; height: 32px;
+  background: var(--accent);
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.brand-name { font-size: 16px; font-weight: 700; letter-spacing: 3px; color: var(--accent); }
+.brand-sub  { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: 2px; }
+
+.topbar-center {
+  display: flex; gap: 32px;
+}
+.sys-pill {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 11px; color: var(--muted);
+}
+.sys-pill .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 6px var(--green);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+.topbar-right { font-family: var(--mono); font-size: 13px; color: var(--accent); }
+
+/* ── Main Layout ── */
+.workspace {
+  display: grid;
+  grid-template-columns: 400px 1fr 360px;
+  gap: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Panels ── */
+.panel {
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.panel:last-child { border-right: none; }
+
+.panel-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.panel-title {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 2px;
+  color: var(--accent); text-transform: uppercase;
+}
+.panel-tag {
+  font-family: var(--mono); font-size: 9px; color: var(--muted);
+  background: var(--accent-dim); padding: 2px 8px; border-radius: 2px;
+}
+
+.panel-body { flex: 1; overflow-y: auto; overflow-x: hidden; }
+.panel-body::-webkit-scrollbar { width: 3px; }
+.panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ── Left: Radar ── */
+.radar-wrap {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  height: 100%;
+}
+#radarCanvas {
+  width: 340px; height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, #04170a 0%, #010810 70%);
+  border: 1px solid rgba(0,180,255,0.2);
+  box-shadow: 0 0 60px rgba(0,180,255,0.05);
+}
+.stats-row {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%;
+}
+.stat-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px 14px;
+  text-align: center;
+}
+.stat-n { font-family: var(--mono); font-size: 22px; font-weight: 500; color: var(--text); }
+.stat-n.red   { color: var(--red);    text-shadow: 0 0 8px rgba(255,23,68,0.5); }
+.stat-n.green { color: var(--green);  text-shadow: 0 0 8px rgba(0,230,118,0.5); }
+.stat-l { font-size: 9px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+
+/* Zone legend */
+.zone-legend {
+  display: flex; gap: 16px; justify-content: center;
+}
+.zone-item {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+}
+.zone-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* ── Center: AI Panel ── */
+.ai-panel { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* Current Detection Card */
+.detection-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  transition: border-color 0.3s;
+}
+.dc-header {
+  padding: 12px 16px;
+  background: rgba(0,180,255,0.06);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.dc-type-label { font-size: 9px; color: var(--muted); font-family: var(--mono); letter-spacing: 2px; text-transform: uppercase; }
+.dc-type { font-size: 24px; font-weight: 700; letter-spacing: 1px; }
+.threat-pill {
+  font-family: var(--mono); font-size: 10px; font-weight: 500;
+  padding: 3px 10px; border-radius: 2px; letter-spacing: 1px;
+}
+.pill-red    { background: rgba(255,23,68,0.15); color: var(--red); border: 1px solid rgba(255,23,68,0.4); }
+.pill-yellow { background: rgba(255,193,7,0.15); color: var(--yellow); border: 1px solid rgba(255,193,7,0.4); }
+.pill-green  { background: rgba(0,230,118,0.12); color: var(--green); border: 1px solid rgba(0,230,118,0.4); }
+
+.dc-metrics {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--border);
+}
+.dc-metric {
+  padding: 12px 16px;
+  border-right: 1px solid var(--border);
+}
+.dc-metric:last-child { border-right: none; }
+.dc-m-val { font-family: var(--mono); font-size: 18px; }
+.dc-m-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+/* Confidence bar */
+.conf-bar-section { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.conf-bar-label { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); font-family: var(--mono); margin-bottom: 6px; }
+.conf-bar-track { height: 4px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden; }
+#confBar { height: 100%; width: 0; transition: width 0.5s ease, background 0.3s; border-radius: 2px; }
+
+/* XAI Section */
+.xai-section { border-bottom: 1px solid var(--border); }
+.xai-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px;
+  background: rgba(0,180,255,0.04);
+}
+.xai-title { font-family: var(--mono); font-size: 10px; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; }
+.xai-badge {
+  font-family: var(--mono); font-size: 9px; color: var(--accent);
+  border: 1px solid var(--accent); padding: 1px 6px; border-radius: 1px;
+  animation: pulse 2s ease-in-out infinite;
+}
+#heatmapImage {
+  width: 100%; height: 180px; object-fit: cover;
+  display: block;
+  filter: saturate(1.3) contrast(1.1);
+  opacity: 0.9;
+}
+.xai-caption {
+  padding: 8px 16px;
+  font-size: 10px; color: var(--muted); font-family: var(--mono);
+  background: rgba(0,0,0,0.3);
+  border-top: 1px solid var(--border);
+}
+
+/* Noise-Aware Row */
+.noise-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px;
+}
+.noise-icon-box {
+  width: 32px; height: 32px; border-radius: 4px;
+  background: var(--accent-dim); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  font-size: 14px;
+}
+.noise-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-family: var(--mono); }
+#noiseText { font-family: var(--mono); font-size: 12px; color: var(--text); margin-top: 3px; }
+
+/* ── Right: Event Log ── */
+.log-body { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.log-entry {
+  display: grid; grid-template-columns: 60px 1fr auto;
+  align-items: center; gap: 10px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border-radius: 3px;
+  border-left: 2px solid var(--muted);
+  font-family: var(--mono); font-size: 11px;
+  animation: slide-in 0.25s ease;
+  transition: background 0.2s;
+}
+.log-entry:hover { background: var(--surface-2); }
+.log-entry.level-red { border-color: var(--red); }
+.log-entry.level-yellow { border-color: var(--yellow); }
+.log-entry.level-green { border-color: var(--green); }
+@keyframes slide-in { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
+.log-time { color: var(--muted); font-size: 10px; }
+.log-label { color: var(--text); }
+.log-conf { color: var(--muted); text-align: right; }
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">⬡</div>
+    <div>
+      <div class="brand-name">AEGIS</div>
+      <div class="brand-sub">RF COUNTER-DRONE INTELLIGENCE SYSTEM</div>
+    </div>
+  </div>
+  <div class="topbar-center">
+    <div class="sys-pill"><div class="dot"></div> <span>UPLINK ACTIVE</span></div>
+    <div class="sys-pill"><div class="dot"></div> <span>MODEL: NOISE-AWARE CNN</span></div>
+    <div class="sys-pill"><div class="dot"></div> <span>BAND: 2.4 GHz</span></div>
+  </div>
+  <div class="topbar-right" id="clock">--:--:--</div>
+</div>
+
+<div class="workspace">
+
+  <!-- LEFT: Radar -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Tactical RF Radar</div>
+      <div class="panel-tag">REAL-TIME</div>
+    </div>
+    <div class="panel-body">
+      <div class="radar-wrap">
+        <canvas id="radarCanvas" width="340" height="340"></canvas>
+        <div class="zone-legend">
+          <div class="zone-item"><div class="zone-dot" style="background:#00e676"></div>CLEAN</div>
+          <div class="zone-item"><div class="zone-dot" style="background:#ffc107"></div>URBAN</div>
+          <div class="zone-item"><div class="zone-dot" style="background:#ff1744"></div>JAMMING</div>
+        </div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-n" id="statTotal">0</div>
+            <div class="stat-l">Detections</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-n red" id="statHigh">0</div>
+            <div class="stat-l">Critical</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-n green" id="statAvg">--%</div>
+            <div class="stat-l">Avg Conf.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: AI Analysis -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">AI Signal Analysis</div>
+      <div class="panel-tag">NOISE-AWARE HEAD ACTIVE</div>
+    </div>
+    <div class="panel-body">
+      <div class="ai-panel">
+
+        <div class="detection-card" id="detCard">
+          <div class="dc-header">
+            <div>
+              <div class="dc-type-label">Current Signature</div>
+              <div class="dc-type" id="dcType">Awaiting signal...</div>
+            </div>
+            <span class="threat-pill pill-green" id="dcPill">STANDBY</span>
+          </div>
+          <div class="dc-metrics">
+            <div class="dc-metric">
+              <div class="dc-m-val" id="dcConf">--%</div>
+              <div class="dc-m-lbl">Confidence</div>
+            </div>
+            <div class="dc-metric">
+              <div class="dc-m-val" id="dcNoise">--</div>
+              <div class="dc-m-lbl">Noise Index</div>
+            </div>
+            <div class="dc-metric">
+              <div class="dc-m-val" id="dcAngle">--°</div>
+              <div class="dc-m-lbl">Bearing</div>
+            </div>
+          </div>
+          <div class="conf-bar-section">
+            <div class="conf-bar-label">
+              <span>SIGNAL CONFIDENCE</span>
+              <span id="dcId">---</span>
+            </div>
+            <div class="conf-bar-track"><div id="confBar"></div></div>
+          </div>
+        </div>
+
+        <!-- XAI -->
+        <div class="detection-card">
+          <div class="xai-section">
+            <div class="xai-header">
+              <div class="xai-title">Saliency Map — Explainable AI</div>
+              <div class="xai-badge">LIVE</div>
+            </div>
+            <img id="heatmapImage" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Awaiting spectrogram...">
+            <div class="xai-caption">↑ Gradient activation map. Bright regions = frequencies driving the classification decision.</div>
+          </div>
+        </div>
+
+        <!-- Noise-Aware Output -->
+        <div class="detection-card">
+          <div class="noise-row">
+            <div class="noise-icon-box">🧠</div>
+            <div>
+              <div class="noise-label">Noise-Aware Head // Adjusted Output</div>
+              <div id="noiseText">Monitoring RF environment...</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Event Log -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Event Stream</div>
+      <div class="panel-tag" id="logCount">0 EVENTS</div>
+    </div>
+    <div class="panel-body">
+      <div class="log-body" id="logBody">
+        <div class="log-entry"><span class="log-time">SYS</span><span class="log-label">System online. Monitoring 2.4 GHz band.</span><span></span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Clock
+setInterval(() => {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB');
+}, 1000);
+
+// Stats
+let total = 0, high = 0, confSum = 0;
+
+// Radar
+const cvs = document.getElementById('radarCanvas');
+const ctx = cvs.getContext('2d');
+const R = 170, CX = 170, CY = 170;
+let sweep = 0, blips = [];
+
+function drawRadar() {
+  ctx.clearRect(0, 0, 340, 340);
+
+  // Zones
+  [[1, 'rgba(255,23,68,0.1)'], [0.66, 'rgba(255,193,7,0.12)'], [0.33, 'rgba(0,230,118,0.12)']].forEach(([f, c]) => {
+    ctx.beginPath(); ctx.arc(CX, CY, R * f, 0, Math.PI * 2);
+    ctx.fillStyle = c; ctx.fill();
+    ctx.strokeStyle = c.replace(/[\d.]+\)$/, '0.5)'); ctx.lineWidth = 1; ctx.stroke();
+  });
+
+  // Cross
+  ctx.strokeStyle = 'rgba(0,180,255,0.15)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(CX-R, CY); ctx.lineTo(CX+R, CY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(CX, CY-R); ctx.lineTo(CX, CY+R); ctx.stroke();
+
+  // Sweep
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(CX, CY);
+  ctx.arc(CX, CY, R, sweep - 0.8, sweep);
+  ctx.closePath();
+  const sg = ctx.createRadialGradient(CX, CY, 0, CX, CY, R);
+  sg.addColorStop(0, 'rgba(0,180,255,0.0)');
+  sg.addColorStop(1, 'rgba(0,180,255,0.18)');
+  ctx.fillStyle = sg; ctx.fill();
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.moveTo(CX, CY);
+  ctx.lineTo(CX + Math.cos(sweep) * R, CY + Math.sin(sweep) * R);
+  ctx.strokeStyle = 'rgba(0,180,255,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // Blips
+  const now = performance.now();
+  for (let i = blips.length - 1; i >= 0; i--) {
+    const b = blips[i];
+    const age = (now - b.t) / 6000;
+    if (age > 1) { blips.splice(i, 1); continue; }
+    const op = 1 - age;
+    const col = b.c > 85 ? `rgba(255,23,68,${op})` : b.c > 60 ? `rgba(255,193,7,${op})` : `rgba(0,230,118,${op})`;
+    
+    // Ping on new blip
+    if (age < 0.25) {
+      ctx.beginPath(); ctx.arc(b.x, b.y, 6 + age * 24, 0, Math.PI * 2);
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 8; ctx.fill(); ctx.shadowBlur = 0;
+  }
+
+  sweep = (sweep + 0.025) % (Math.PI * 2);
+  requestAnimationFrame(drawRadar);
+}
+drawRadar();
+
+// Socket
+const socket = io();
+
+socket.on('threat_alert', data => {
+  total++; confSum += data.confidence;
+  if (data.confidence > 85) high++;
+
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statHigh').textContent = high;
+  document.getElementById('statAvg').textContent = (confSum / total).toFixed(0) + '%';
+
+  // Blip
+  const a = (data.angle - 90) * Math.PI / 180;
+  const r = (data.noise_level / 100) * R;
+  blips.push({ x: CX + Math.cos(a)*r, y: CY + Math.sin(a)*r, c: data.confidence, t: performance.now() });
+
+  // Detection card
+  const level = data.confidence > 85 ? 'HIGH' : data.confidence > 60 ? 'MEDIUM' : 'LOW';
+  const pillClass = data.confidence > 85 ? 'pill-red' : data.confidence > 60 ? 'pill-yellow' : 'pill-green';
+  const color = data.confidence > 85 ? 'var(--red)' : data.confidence > 60 ? 'var(--yellow)' : 'var(--green)';
+  
+  document.getElementById('dcType').textContent = data.type;
+  document.getElementById('dcPill').textContent = level;
+  document.getElementById('dcPill').className = `threat-pill ${pillClass}`;
+  document.getElementById('dcConf').textContent = data.confidence + '%';
+  document.getElementById('dcConf').style.color = color;
+  document.getElementById('dcNoise').textContent = data.noise_level;
+  document.getElementById('dcAngle').textContent = data.angle + '°';
+  document.getElementById('dcId').textContent = data.id;
+  
+  const bar = document.getElementById('confBar');
+  bar.style.width = data.confidence + '%';
+  bar.style.background = color;
+  
+  document.getElementById('detCard').style.borderColor = color;
+
+  // Heatmap
+  if (data.heatmap) {
+    document.getElementById('heatmapImage').src = 'data:image/png;base64,' + data.heatmap;
+  }
+
+  // Noise-aware
+  const adj = (data.confidence * (1 - 0.5 * (data.noise_level / 100))).toFixed(1);
+  const penalty = (data.confidence - adj).toFixed(1);
+  document.getElementById('noiseText').innerHTML =
+    `Raw <span style="color:var(--text)">${data.confidence}%</span> → Adjusted <span style="color:${color}">${adj}%</span>  <span style="color:var(--muted)">(-${penalty}% noise dampening)</span>`;
+
+  // Log
+  const logBody = document.getElementById('logBody');
+  const cls = data.confidence > 85 ? 'level-red' : data.confidence > 60 ? 'level-yellow' : 'level-green';
+  const entry = document.createElement('div');
+  entry.className = `log-entry ${cls}`;
+  entry.innerHTML = `<span class="log-time">${data.timestamp}</span><span class="log-label">${data.id} — ${data.type}</span><span class="log-conf">${data.confidence}%</span>`;
+  logBody.insertBefore(entry, logBody.firstChild);
+  if (logBody.children.length > 60) logBody.lastChild.remove();
+  document.getElementById('logCount').textContent = total + ' EVENTS';
+});
+</script>
+</body>
+</html>
